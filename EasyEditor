@@ -1,0 +1,147 @@
+import sys
+from PyQt5.QtWidgets import QApplication, QWidget, QPushButton, QLabel, QVBoxLayout, QHBoxLayout, QFileDialog, QGroupBox
+from PyQt5.QtGui import QPixmap, QImage, QTransform, QFont
+
+import cv2
+
+class ImageProcessor:
+    def __init__(self):
+        self.current_image = QLabel()
+        self.current_filename = None
+        self.pixmap = None
+        self.black_and_white_enabled = False  # Переменная для отслеживания состояния чёрно-белого фильтра
+        self.sharpness_enabled = False  # Переменная для отслеживания состояния увеличения резкости
+
+    def load_image(self, filename):
+        """Загрузка изображения"""
+        self.pixmap = QPixmap(filename)
+        self.current_image.setPixmap(self.pixmap)
+        self.current_filename = filename
+
+    def apply_black_and_white_filter(self):
+        """Применение чёрно-белого фильтра"""
+        if self.current_filename:
+            if not self.black_and_white_enabled:  # Если фильтр не включен
+                image = QImage(self.current_filename)
+                image = image.convertToFormat(QImage.Format_Grayscale8)
+                self.pixmap = QPixmap.fromImage(image)
+                self.current_image.setPixmap(self.pixmap)
+                self.black_and_white_enabled = True  # Включаем фильтр
+            else:  # Если фильтр уже включен
+                self.load_image(self.current_filename)  # Загружаем оригинальное изображение
+                self.black_and_white_enabled = False  # Отключаем фильтр
+
+    def apply_mirror_effect(self):
+        """Применение зеркального эффекта"""
+        if self.current_filename and self.pixmap:
+            transform = QTransform().scale(-1, 1)
+            self.pixmap = self.pixmap.transformed(transform)
+            self.current_image.setPixmap(self.pixmap)
+
+    def rotate_image(self, angle):
+        """Поворот изображения"""
+        if self.current_filename and self.pixmap:
+            transform = QTransform().rotate(angle)
+            self.pixmap = self.pixmap.transformed(transform)
+
+            self.current_image.setPixmap(self.pixmap)
+
+    def enhance_sharpness(self):
+        """Увеличение резкости"""
+        if self.current_filename and not self.sharpness_enabled:
+            img = cv2.imread(self.current_filename)
+            sharpened = cv2.GaussianBlur(img, (0, 0), 3)
+            sharpened = cv2.addWeighted(img, 1.5, sharpened, -0.5, 0)
+            self.pixmap = self.convert_cv_qt(sharpened)
+            self.current_image.setPixmap(self.pixmap)
+            self.sharpness_enabled = True
+        elif self.current_filename and self.sharpness_enabled:
+            self.load_image(self.current_filename)
+            self.sharpness_enabled = False
+
+    def convert_cv_qt(self, img):
+        """Преобразование изображения из формата OpenCV в QPixmap"""
+        height, width, channel = img.shape
+        bytes_per_line = 3 * width
+        q_img = QImage(img.data, width, height, bytes_per_line, QImage.Format_RGB888)
+        return QPixmap.fromImage(q_img)
+
+    def save_image(self):
+        """Сохранение изображения"""
+        if self.current_filename:
+            save_filename, _ = QFileDialog.getSaveFileName(None, "Зберегти зображення", "", "Images (*.png *.jpg *.bmp)")
+            if save_filename:
+                self.pixmap.save(save_filename)
+
+def choose_image():
+    """Функция для выбора изображения"""
+    filename, _ = QFileDialog.getOpenFileName(None, "Вибрати зображення", "", "Images (*.png *.jpg *.bmp)")
+    if filename:
+        workimage.load_image(filename)
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv)
+
+    window = QWidget()
+    window.setWindowTitle("Фото редактор")
+    window.resize(800, 600)
+
+    # Создание кнопок
+    btn_choose_image = QPushButton("Вибрати зображення")
+    btn_black_and_white = QPushButton("Чорно-біле")
+    btn_mirror = QPushButton("Зеркало")
+    btn_rotate_left = QPushButton("Обернути наліво")
+    btn_rotate_right = QPushButton("Обернути направо")
+    btn_enhance_sharpness = QPushButton("Збільшити різкість")
+    btn_save = QPushButton("Зберегти")
+
+
+    # Установка стилей для кнопок
+    btn_choose_image.setStyleSheet("background-color: #FF5733; color: #2C3E50; font-family: Arial; font-size: 16px")
+    btn_save.setStyleSheet("background-color: #FF5733; color: #2C3E50; font-family: Arial; font-size: 16px")
+    btn_rotate_left.setStyleSheet("background-color: #FFD700; color: #2C3E50; font-family: Arial; font-size: 16px")
+    btn_rotate_right.setStyleSheet("background-color: #FFD700; color: #2C3E50; font-family: Arial; font-size: 16px")
+    btn_black_and_white.setStyleSheet("background-color: #58D68D; color: #2C3E50; font-family: Arial; font-size: 16px")
+    btn_mirror.setStyleSheet("background-color: #58D68D; color: #2C3E50; font-family: Arial; font-size: 16px")
+    btn_enhance_sharpness.setStyleSheet("background-color: #58D68D; color: #2C3E50; font-family: Arial; font-size: 16px")
+
+    workimage = ImageProcessor()
+
+    # Подключение функций к кнопкам
+    btn_choose_image.clicked.connect(choose_image)
+    btn_black_and_white.clicked.connect(workimage.apply_black_and_white_filter)
+    btn_mirror.clicked.connect(workimage.apply_mirror_effect)
+    btn_rotate_left.clicked.connect(lambda: workimage.rotate_image(-90))
+    btn_rotate_right.clicked.connect(lambda: workimage.rotate_image(90))
+    btn_enhance_sharpness.clicked.connect(workimage.enhance_sharpness)
+    btn_save.clicked.connect(workimage.save_image)
+
+    # Создание компоновщика для кнопок
+    button_layout = QVBoxLayout()
+    button_layout.addWidget(btn_choose_image)
+    button_layout.addWidget(btn_black_and_white)
+    button_layout.addWidget(btn_mirror)
+    button_layout.addWidget(btn_rotate_left)
+    button_layout.addWidget(btn_rotate_right)
+    button_layout.addWidget(btn_enhance_sharpness)
+    button_layout.addWidget(btn_save)
+
+    # Группировка кнопок в groupBox
+    button_group = QGroupBox("Дії")
+    button_group.setLayout(button_layout)
+
+    # Создание компоновщика для изображения
+    layout = QVBoxLayout()
+    layout.addWidget(workimage.current_image)
+
+    # Создание главного компоновщика
+    main_layout = QHBoxLayout()
+    main_layout.addLayout(layout)
+    main_layout.addWidget(button_group)
+
+    # Установка главного компоновщика для окна
+    window.setLayout(main_layout)
+    window.setStyleSheet("background-color: #2C3E50; color: #2C3E50; font-family: Arial; font-size: 16px")  # Установка стилей для фона и текста
+    window.show()
+
+    sys.exit(app.exec_())
